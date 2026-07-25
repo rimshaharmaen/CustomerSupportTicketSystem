@@ -1,3 +1,4 @@
+import logging
 from flask import Blueprint, request, jsonify
 from services.ticket_service import (
     create_ticket,
@@ -72,8 +73,8 @@ def create_ticket_route():
         }), 201
 
 
-    except Exception:
-
+    except Exception as e:
+        logging.exception("Error Creating Ticket")
         return jsonify({
             "error": "Something went wrong"
         }), 500
@@ -89,20 +90,9 @@ def get_tickets():
     result = []
 
     for ticket in tickets:
-
-        result.append({
-            "ticket_id": ticket.ticket_id,
-            "customer_name": ticket.customer_name,
-            "email": ticket.email,
-            "issue": ticket.issue,
-            "priority": ticket.priority,
-            "status": ticket.status,
-            "created_at": ticket.created_at.isoformat()
-        })
-
+        result.append(ticket.to_dict())
 
     return jsonify(result)
-
 
 
 # GET SINGLE TICKET
@@ -117,19 +107,14 @@ def get_ticket(ticket_id):
         }), 404
 
 
-    return jsonify({
-        "ticket_id": ticket.ticket_id,
-        "customer_name": ticket.customer_name,
-        "email": ticket.email,
-        "issue": ticket.issue,
-        "priority": ticket.priority,
-        "status": ticket.status,
-        "created_at": ticket.created_at.isoformat()
-    })
+    return jsonify(
+        ticket.to_dict()
+    )
 
 
 
 # UPDATE
+Allowed_Status={"Open","In Progress", "Closed"}
 @ticket_bp.route("/tickets/<int:ticket_id>", methods=["PUT"])
 def update_ticket_route(ticket_id):
 
@@ -141,7 +126,10 @@ def update_ticket_route(ticket_id):
             "message": "Status is required"
         }), 400
 
-
+    if data["status"] not in Allowed_Status:
+       return jsonify({
+        "message":f"Status must be one of {Allowed_Status}"
+       })
     ticket = update_ticket(
         ticket_id,
         data["status"]
