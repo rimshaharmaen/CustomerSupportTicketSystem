@@ -10,7 +10,9 @@ logging.basicConfig(level=logging.INFO)
 app = Flask(__name__)
 
 # Database Configuration
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///tickets.db"
+#app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///tickets.db"
+import os
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///tickets.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["JWT_SECRET_KEY"]="some-secret-string-for-now"
 jwt=JWTManager(app)
