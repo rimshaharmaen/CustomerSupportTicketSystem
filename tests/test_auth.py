@@ -1,5 +1,7 @@
 import pytest
 from app import app, db
+from models.user import User
+from models.ticket import db
 
 
 @pytest.fixture
@@ -50,3 +52,60 @@ def test_login_wrong_password(client):
         "email": "login2@example.com", "password": "wrongpassword"
     })
     assert response.status_code == 401
+def get_token(client, email, password):
+    response = client.post("/login", json={"email": email, "password": password})
+    return response.get_json()["access_token"]
+
+
+def test_delete_ticket_requires_admin(client):
+    # Register a regular customer
+    client.post("/register", json={
+        "user_name": "cust", "email": "cust@example.com", "password": "pass123"
+    })
+    token = get_token(client, "cust@example.com", "pass123")
+
+    # Customer creates a ticket
+    create_response = client.post("/tickets",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "customer_name": "Cust", "email": "cust@example.com",
+            "issue": "Test issue", "priority": "Low"
+        }
+    )
+    ticket_id = create_response.get_json()["ticket_id"]
+
+    # Customer (non-admin) tries to delete it — should be forbidden
+    delete_response = client.delete(f"/tickets/{ticket_id}",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    assert delete_response.status_code == 403
+
+def test_delete_ticket_as_admin(client):
+    # Register an admin user
+    client.post("/register", json={
+        "user_name": "admin", "email": "admin@example.com", "password": "pass123"
+    })
+
+    # Manually promote them to Admin directly in the database
+    with app.app_context():
+        user = User.query.filter_by(email="admin@example.com").first()
+        user.role = "Admin"
+        db.session.commit()
+
+    token = get_token(client, "admin@example.com", "pass123")
+
+    # Create a ticket (as this same admin, for simplicity)
+    create_response = client.post("/tickets",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "customer_name": "Test", "email": "admin@example.com",
+            "issue": "Test issue", "priority": "Low"
+        }
+    )
+    ticket_id = create_response.get_json()["ticket_id"]
+
+    # Admin deletes it — should succeed
+    delete_response = client.delete(f"/tickets/{ticket_id}",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+    assert delete_response.status_code == 200
