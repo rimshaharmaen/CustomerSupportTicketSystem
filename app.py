@@ -12,7 +12,11 @@ app = Flask(__name__)
 # Database Configuration
 #app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///tickets.db"
 import os
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///tickets.db")
+database_url = os.environ.get("DATABASE_URL", "sqlite:///tickets.db")
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql://", 1)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["JWT_SECRET_KEY"]="some-secret-string-for-now"
 jwt=JWTManager(app)
