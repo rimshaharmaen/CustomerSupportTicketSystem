@@ -1,10 +1,13 @@
 import logging
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from flask import Blueprint, request, jsonify
+from services.user_service import get_user_by_id
 from services.ticket_service import (
     create_ticket,
     get_all_tickets,
     get_ticket_by_id,
     update_ticket,
+    get_ticket_by_user,
     delete_ticket
 )
 
@@ -14,9 +17,11 @@ ticket_bp = Blueprint("tickets", __name__)
 
 # CREATE TICKET
 @ticket_bp.route("/tickets", methods=["POST"])
+@jwt_required()
 def create_ticket_route():
 
     try:
+        current_user_id=get_jwt_identity()
         data = request.get_json()
 
         if not data:
@@ -63,7 +68,8 @@ def create_ticket_route():
             data["customer_name"],
             data["email"],
             data["issue"],
-            data["priority"]
+            data["priority"],
+            current_user_id
         )
 
 
@@ -83,9 +89,14 @@ def create_ticket_route():
 
 # GET ALL TICKETS
 @ticket_bp.route("/tickets", methods=["GET"])
+@jwt_required()
 def get_tickets():
-
-    tickets = get_all_tickets()
+    current_user_id=get_jwt_identity()
+    user=get_user_by_id(current_user_id)
+    if user.role == "Admin":
+       tickets = get_all_tickets()
+    else:
+        tickets=get_ticket_by_user(current_user_id)
 
     result = []
 
@@ -97,8 +108,9 @@ def get_tickets():
 
 # GET SINGLE TICKET
 @ticket_bp.route("/tickets/<int:ticket_id>", methods=["GET"])
+@jwt_required()
 def get_ticket(ticket_id):
-
+    
     ticket = get_ticket_by_id(ticket_id)
 
     if ticket is None:
@@ -116,8 +128,12 @@ def get_ticket(ticket_id):
 # UPDATE
 Allowed_Status={"Open","In Progress", "Closed"}
 @ticket_bp.route("/tickets/<int:ticket_id>", methods=["PUT"])
+@jwt_required()
 def update_ticket_route(ticket_id):
-
+    current_user_id=get_jwt_identity()
+    user=get_user_by_id(current_user_id)
+    if user.role !="Admin":
+        return jsonify({"message": "Only Admins can delete tickets"}),403
     data = request.get_json()
 
 
@@ -152,8 +168,12 @@ def update_ticket_route(ticket_id):
 
 # DELETE
 @ticket_bp.route("/tickets/<int:ticket_id>", methods=["DELETE"])
+@jwt_required()
 def delete_ticket_route(ticket_id):
-
+    current_user_id=get_jwt_identity()
+    user=get_user_by_id(current_user_id)
+    if user.role !="Admin":
+       return jsonify({"message": "Only Admins can delete tickets"}),403
     ticket = delete_ticket(ticket_id)
 
 
